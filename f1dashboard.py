@@ -3,10 +3,10 @@ import pandas as pd
 import matplotlib.pyplot as plt
 
 import os
-os.makedirs('/content/cache', exist_ok=True)
-fastf1.Cache.enable_cache('/content/cache')
-#to prevent data caching as fastf1 downloads lots of telemetery data
-
+CACHE_DIR = os.environ.get('FASTF1_CACHE', './cache')
+os.makedirs(CACHE_DIR, exist_ok=True)
+fastf1.Cache.enable_cache(CACHE_DIR)
+# Enable caching since FastF1 downloads large telemetry data
 year = int(input("Enter season year: "))
 schedule = fastf1.get_event_schedule(year)
 events = schedule[['RoundNumber','EventName']]
@@ -16,8 +16,10 @@ for i, row in events.iterrows():
     print(f"{row['RoundNumber']}: {row['EventName']}")
 
 round_number = int(input("Select race round number: "))
-race_name = events.loc[events['RoundNumber'] == round_number, 'EventName'].values[0]
-
+matching = events.loc[events['RoundNumber'] == round_number, 'EventName']
+if matching.empty:
+    raise ValueError(f"Round {round_number} not found in the {year} schedule")
+race_name = matching.values[0]
 print("Selected Race:", race_name)
 
 session_type = input("Session (R = Race, Q = Qualifying, FP1/FP2/FP3): ")
@@ -79,11 +81,14 @@ plt.show()
 
 driver1 = input("Enter Driver 1 (e.g. VER): ")
 driver2 = input("Enter Driver 2 (e.g. HAM): ")
+driver1 = driver1.strip().upper()
+driver2 = driver2.strip().upper()
 lap1 = session.laps.pick_drivers(driver1).pick_fastest()
 lap2 = session.laps.pick_drivers(driver2).pick_fastest()
+if lap1 is None or lap2 is None:
+    raise ValueError(f"Could not find fastest lap for one of the drivers")
 tel1 = lap1.get_car_data().add_distance() #extracting telemetry of drivers we are gonna compare
 tel2 = lap2.get_car_data().add_distance()
-
 import matplotlib.pyplot as plt
 
 plt.figure(figsize=(12,6))
@@ -133,11 +138,10 @@ legend_elements = [
     Line2D([0], [0], marker='o', color='w', label='Slow corners',
            markerfacecolor='blue', markersize=10),
     Line2D([0], [0], marker='o', color='w', label='Medium speed',
-           markerfacecolor='yellow', markersize=10),
+           markerfacecolor='white', markersize=10, markeredgecolor='gray'),
     Line2D([0], [0], marker='o', color='w', label='High-speed straights',
            markerfacecolor='red', markersize=10)
 ]
-
 plt.legend(handles=legend_elements, loc='upper right')
 
 plt.title(f"{driver1} {race_name} Speed Heatmap")

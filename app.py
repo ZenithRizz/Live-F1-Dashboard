@@ -4,18 +4,28 @@ from utils import load_session, get_results, get_drivers
 
 st.title("F1 Telemetry Dashboard")
 
-year = st.number_input("Year", value=2023)
+year = st.number_input("Year", min_value=1950, max_value=2100, value=2023, step=1)
 
-schedule = fastf1.get_event_schedule(year)
+@st.cache_data
+def get_schedule(year):
+    return fastf1.get_event_schedule(year)
+
+schedule = get_schedule(int(year))
 race = st.selectbox("Race", schedule['EventName'])
-
 session_type = st.selectbox("Session", ['R','Q'])
 
 if st.button("Load Data"):
-    st.session_state.session = load_session(year, race, session_type)
-    st.session_state.drivers = list(get_drivers(st.session_state.session))
+    try:
+        with st.spinner("Loading session data..."):
+            loaded_session = load_session(int(year), race, session_type)
 
-    st.success("Data Loaded!")
+        st.session_state.session = loaded_session
+        st.session_state.drivers = list(get_drivers(loaded_session))
+        st.success("Data Loaded!")
+    except Exception as e:
+        st.session_state.pop("session", None)
+        st.session_state.pop("drivers", None)
+        st.error(f"Could not load session data. Please try again. Details: {e}")
 
 from utils import (
     plot_lap_times,
@@ -23,8 +33,6 @@ from utils import (
     plot_heatmap,
     plot_dominance
 )
-
-# ---------------- VISUALS ----------------
 if "session" in st.session_state:
     session = st.session_state.session
     drivers = st.session_state.drivers

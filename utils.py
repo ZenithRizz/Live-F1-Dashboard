@@ -16,11 +16,11 @@ def get_drivers(session):
 
 import matplotlib.pyplot as plt
 import numpy as np
-# ---------------- LAP GRAPH ----------------
-def plot_lap_times(session, d1, d2):
-    laps = session.laps
-    laps['LapTimeSeconds'] = laps['LapTime'].dt.total_seconds()
 
+
+def plot_lap_times(session, d1, d2):
+    laps = session.laps.copy()
+    laps['LapTimeSeconds'] = laps['LapTime'].dt.total_seconds()    
     driver1_laps = laps.pick_drivers(d1).pick_quicklaps()
     driver2_laps = laps.pick_drivers(d2).pick_quicklaps()
 
@@ -39,10 +39,12 @@ def plot_lap_times(session, d1, d2):
 def plot_speed_comparison(session, d1, d2):
     lap1 = session.laps.pick_drivers(d1).pick_fastest()
     lap2 = session.laps.pick_drivers(d2).pick_fastest()
+    
+    if lap1 is None or lap2 is None:
+        raise ValueError(f"No valid laps found for one or both drivers: {d1}, {d2}")
 
     tel1 = lap1.get_car_data().add_distance()
-    tel2 = lap2.get_car_data().add_distance()
-
+    tel2 = lap2.get_car_data().add_distance()    
     fig, ax = plt.subplots(figsize=(10,5))
 
     ax.plot(tel1['Distance'], tel1['Speed'], label=d1)
@@ -59,10 +61,12 @@ def plot_speed_comparison(session, d1, d2):
 def plot_heatmap(session, d1, d2):
     lap1 = session.laps.pick_drivers(d1).pick_fastest()
     lap2 = session.laps.pick_drivers(d2).pick_fastest()
+    
+    if lap1 is None or lap2 is None:
+        raise ValueError(f"No valid laps found for one or both drivers: {d1}, {d2}")
 
     tel1 = lap1.get_telemetry()
     tel2 = lap2.get_telemetry()
-
     fig, axes = plt.subplots(1, 2, figsize=(12,6))
 
     sc1 = axes[0].scatter(tel1['X'], tel1['Y'], c=tel1['Speed'], cmap='coolwarm')
@@ -78,9 +82,13 @@ def plot_heatmap(session, d1, d2):
     fig.tight_layout()
     return fig
 
+
 def plot_dominance(session, d1, d2):
     lap1 = session.laps.pick_drivers(d1).pick_fastest()
     lap2 = session.laps.pick_drivers(d2).pick_fastest()
+    
+    if lap1 is None or lap2 is None:
+        raise ValueError(f"No valid laps found for one or both drivers: {d1}, {d2}")
 
     tel1 = lap1.get_telemetry().add_distance()
     tel2 = lap2.get_telemetry().add_distance()
