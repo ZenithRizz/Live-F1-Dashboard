@@ -1,52 +1,75 @@
 # 🏁 F1 Telemetry Dashboard
 
-A lightweight, interactive dashboard for analyzing Formula 1 race data using the FastF1 API.  
-Built with Streamlit, this app lets users explore race results, compare driver telemetry, and visualize performance across the track.
+An interactive data-driven dashboard for analysing Formula 1 race telemetry using the FastF1 API.  
+Built with Streamlit, this project enables intuitive exploration of race performance, driver comparisons, and track-level insights.
 
-🔗 **Live App:** https://live-f1-dashboard.streamlit.app/
-
----
-
-## 🚀 Features
-
-- 📊 **Race Results Viewer**  
-  View final standings for any selected race and session.
-
-- ⚡ **Fastest Lap Detection**  
-  Instantly identify the quickest lap of the session.
-
-- 📈 **Lap Time Analysis**  
-  Visualize lap time progression for individual drivers.
-
-- 🏎 **Telemetry Comparison**  
-  Compare speed profiles of two drivers across the track.
-
-- 🗺 **Track Speed Heatmap**  
-  See how speed varies across different sections of the circuit.
-
-- 🆚 **Track Dominance Map**  
-  Identify which driver is faster at each point on the track.
+🔗 **Live Demo:** https://live-f1-dashboard.streamlit.app/
 
 ---
 
-## 🧠 How It Works
+## 🚀 Overview
 
-The app uses telemetry and lap data from the FastF1 API:
-
-- Fetches race/session data  
-- Processes lap and telemetry information  
-- Generates visualizations using matplotlib  
-- Displays everything through an interactive Streamlit UI  
+This dashboard provides a clean and structured interface to explore Formula 1 data across different seasons and races. It combines telemetry processing, data visualisation, and interactive UI components to deliver insights similar to those used in motorsport analysis.
 
 ---
 
-## 🛠 Tech Stack
+## ✨ Key Features
 
-- Python  
-- Streamlit  
-- FastF1  
-- Pandas  
-- Matplotlib  
-- NumPy  
+- **Race Results Viewer**  
+  Display official race classifications for any selected event and session.
+
+- **Fastest Lap Identification**  
+  Quickly determine the fastest lap and driver performance highlights.
+
+- **Lap Time Analysis**  
+  Visualize lap-by-lap performance to understand consistency and degradation.
+
+- **Driver Telemetry Comparison**  
+  Compare speed traces of two drivers across the circuit to identify performance differences.
+
+- **Track Speed Heatmap**  
+  Map driver speed across the track layout to highlight braking zones and straights.
+
+- **Track Dominance Visualization**  
+  Identify which driver is faster at specific sections of the track.
 
 ---
+
+## 🧠 Technical Approach
+
+The application follows a structured pipeline:
+
+1. **Data Acquisition**  
+   Race and telemetry data are fetched using the FastF1 API.
+
+2. **Data Processing**  
+   Lap times, telemetry signals, and positional data are cleaned and structured using Pandas.
+
+3. **Visualization**  
+   Matplotlib is used to generate performance plots and track-based visualizations.
+
+4. **User Interface**  
+   Streamlit provides an interactive frontend for selecting races, sessions, and drivers.
+
+---
+
+## 🛠️ Tech Stack
+
+- **Python**
+- **Streamlit**
+- **FastF1**
+- **Pandas**
+- **Matplotlib**
+- **NumPy**
+
+---
+
+## 📦 Local Setup
+
+Clone the repository and run locally:
+
+```bash
+git clone https://github.com/YOUR_USERNAME/f1-dashboard.git
+cd f1-dashboard
+pip install -r requirements.txt
+streamlit run app.py
