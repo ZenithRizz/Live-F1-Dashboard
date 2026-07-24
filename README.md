@@ -15,7 +15,7 @@
 
 ---
 
-## 🚀 Overview
+## Overview
 
 The **F1 Telemetry Dashboard** is an interactive, engineering-focused web application designed to bridge the gap between raw race data and actionable performance insights. Built using the **FastF1 API**, this tool allows users to dissect Grand Prix weekends with the same granularity as professional pit-wall engineers—comparing driver telemetry, identifying braking points, and visualizing track dominance.
 
@@ -24,7 +24,7 @@ The **F1 Telemetry Dashboard** is an interactive, engineering-focused web applic
 
 ---
 
-## ✨ Key Features
+##  Key Features
 
 ### 📊 Race Strategy & Results
 * **Official Classifications:** Full breakdown of race results, grid positions, and session status for any GP.
@@ -41,7 +41,7 @@ The **F1 Telemetry Dashboard** is an interactive, engineering-focused web applic
 
 ---
 
-## 🧠 The Engine Room (Technical Approach)
+## The Engine Room (Technical Approach)
 
 The application transforms asynchronous telemetry signals into synchronized dataframes through a four-stage pipeline:
 
