@@ -11,7 +11,7 @@ import pandas as pd
 
 from . import theme
 from .analysis import is_race, smooth_path
-from .data import Circuit, optional
+from .data import Circuit, car_positions, fastest_lap, lap_telemetry, optional
 
 HEIGHT = 700
 SAMPLES_PER_SECOND = 2
@@ -57,7 +57,7 @@ def pack(xy: np.ndarray) -> str:
 
 def reference_track(session) -> np.ndarray:
     """The circuit as X, Y, Z in metres, from the fastest lap of the session."""
-    telemetry = session.laps.pick_fastest().get_telemetry()
+    telemetry = lap_telemetry(session, fastest_lap(session.laps))
     fraction = (telemetry["Distance"] / telemetry["Distance"].max()).to_numpy()
     grid = np.linspace(0, 1, TRACK_POINTS, endpoint=False)
     track = np.column_stack(smooth_path(telemetry, fraction, grid, ("X", "Y", "Z"))) / 10
@@ -144,10 +144,11 @@ def build(session, circuit: Circuit) -> dict:
     times = np.arange(start, end, 1 / SAMPLES_PER_SECOND)
     winner_finish = laps.loc[laps["LapNumber"] == laps["LapNumber"].max(), "Time"].min()
 
+    feeds = car_positions(session, [str(n) for n in laps["DriverNumber"].unique()])
     drivers, paths = [], {}
     for result in session.results.itertuples():
         own = laps[laps["Driver"] == result.Abbreviation]
-        feed = session.pos_data.get(str(result.DriverNumber))
+        feed = feeds.get(str(result.DriverNumber))
         if own.empty or feed is None:
             continue
         path = resample_positions(feed, times)

@@ -1,6 +1,5 @@
 """Slow, failed and missing downloads."""
 
-import os
 import socket
 import sys
 import time
@@ -72,7 +71,13 @@ def test_never_waits_for_a_login_in_the_terminal(monkeypatch, no_login):
         default_login()
 
 
-def test_missing_login_is_reported(monkeypatch, no_login):
+def test_missing_login_is_reported(no_login):
+    data.set_up()
+    with pytest.raises(data.SignInNeededError):
+        data.load_session(2022, 2, "Race")
+
+
+def test_empty_official_feed_is_reported(monkeypatch):
     class Refused:
         def load(self):
             pass
@@ -81,13 +86,8 @@ def test_missing_login_is_reported(monkeypatch, no_login):
         def laps(self):
             raise fastf1.exceptions.DataNotLoadedError
 
-    monkeypatch.setattr(fastf1, "get_session", lambda *a: Refused())
-    with pytest.raises(data.SignInNeededError):
-        data.load_session(2023, 4, "Qualifying")
-    monkeypatch.setitem(os.environ, "F1_USERNAME", "someone")
-    monkeypatch.setitem(os.environ, "F1_PASSWORD", "test")
     with pytest.raises(ValueError, match="no laps"):
-        data.load_session(2023, 4, "Qualifying")
+        data._load_official(Refused())
 
 
 def test_running_session_is_not_offered():

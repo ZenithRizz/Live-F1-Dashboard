@@ -1,4 +1,8 @@
-"""Everything that talks to FastF1: schedules, sessions and circuit details."""
+"""Finds sessions and decides where to load them from.
+
+The official feed, through FastF1, is used when a session is already stored or an
+F1 TV login is set up. Otherwise sessions from 2023 on come from OpenF1.
+"""
 
 from __future__ import annotations
 
@@ -14,6 +18,8 @@ from pathlib import Path
 import fastf1
 import pandas as pd
 import requests
+
+from . import openf1
 
 log = logging.getLogger(__name__)
 
@@ -88,8 +94,12 @@ def set_up() -> None:
     enable_cache()
 
 
+def cache_folder() -> Path:
+    return Path(os.environ.get("FASTF1_CACHE", DEFAULT_CACHE))
+
+
 def enable_cache() -> None:
-    cache_dir = Path(os.environ.get("FASTF1_CACHE", DEFAULT_CACHE))
+    cache_dir = cache_folder()
     cache_dir.mkdir(parents=True, exist_ok=True)
     if hasattr(fastf1.Cache, "configure"):
         fastf1.Cache.configure(cache_dir=str(cache_dir))
@@ -128,16 +138,42 @@ def available_events(schedule: pd.DataFrame, now: datetime) -> pd.DataFrame:
     return schedule[keep]
 
 
+def is_stored(session) -> bool:
+    """Whether the official feed for this session is already on disk."""
+    folder = cache_folder() / str(session.api_path or "").replace("/static/", "").strip("/")
+    names = ("_extended_timing_data", "car_data", "position_data")
+    return bool(session.api_path) and all((folder / f"{n}.ff1pkl").is_file() for n in names)
+
+
+def is_free(year: int) -> bool:
+    """Whether a season can be downloaded without an F1 TV login."""
+    return year >= openf1.FIRST_SEASON
+
+
 def load_session(year: int, round_number: int, session_name: str):
+    session = fastf1.get_session(year, round_number, session_name)
+    if is_stored(session):
+        return _load_official(session)
+    if can_sign_in():
+        try:
+            return _load_official(session)
+        except Exception:
+            if not is_free(year):
+                raise
+            log.warning("The official feed failed, so trying OpenF1", exc_info=True)
+    if not is_free(year):
+        raise SignInNeededError("Downloading this session needs an F1 TV login.")
+    client = openf1.Client(cache_folder() / "openf1")
+    return openf1.OpenF1Session(client, session.event, session.name, session.date)
+
+
+def _load_official(session):
     _deadline.at = time.monotonic() + SESSION_TIMEOUT
     try:
-        session = fastf1.get_session(year, round_number, session_name)
         session.load()
     finally:
         del _deadline.at
     laps = optional(session, "laps")
-    if laps is None and not can_sign_in():
-        raise SignInNeededError("Downloading this session needs an F1 TV login.")
     if laps is None or laps.empty:
         raise ValueError("The timing service sent no laps for this session.")
     return session
@@ -152,6 +188,27 @@ def optional(session, name: str):
         return getattr(session, name)
     except fastf1.exceptions.DataNotLoadedError:
         return None
+
+
+def is_from_openf1(session) -> bool:
+    return isinstance(session, openf1.OpenF1Session)
+
+
+def fastest_lap(laps: pd.DataFrame) -> pd.Series | None:
+    """The quickest lap that counts, or None. Deleted laps don't."""
+    counted = laps[laps["IsPersonalBest"].eq(True) & laps["LapTime"].notna()]
+    return None if counted.empty else counted.loc[counted["LapTime"].idxmin()]
+
+
+def lap_telemetry(session, lap) -> pd.DataFrame:
+    return session.lap_telemetry(lap) if is_from_openf1(session) else lap.get_telemetry()
+
+
+def car_positions(session, numbers: list[str]) -> dict[str, pd.DataFrame]:
+    """Position feeds by driver number. The slowest part of an OpenF1 session."""
+    if is_from_openf1(session):
+        return session.pos_data.fetch(numbers)
+    return {n: session.pos_data[n] for n in numbers if n in session.pos_data}
 
 
 def missing_parts(session) -> list[str]:
@@ -171,6 +228,8 @@ def get_circuit(session) -> Circuit:
     # Corner data comes from a separate community API. The dashboard still
     # works without it, so a failure here must not take the page down.
     try:
+        if is_from_openf1(session):
+            return Circuit(*session.circuit())
         info = session.get_circuit_info()
     except Exception:
         log.warning("Circuit details unavailable", exc_info=True)

@@ -36,11 +36,21 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Three races are included and open within seconds, with no login: Bahrain 2022, Bahrain 2023 and Britain 2023.
+## Where the data comes from
 
-### Other sessions need an F1 TV login
+| Sessions | Source | Login |
+| :--- | :--- | :--- |
+| Bahrain 2022, Bahrain 2023, Britain 2023 | Included in the repository | None |
+| Everything from 2023 on | [OpenF1](https://openf1.org) | None |
+| 2018 to 2022 | Formula 1's archive, through FastF1 | F1 TV subscription |
 
-Since October 2026, Formula 1 has only served its timing archive to accounts with an F1 TV subscription (Access or higher). To download other sessions, set the login before starting the app:
+OpenF1's free access allows 30 requests a minute, so a new session opens in under a minute and its replay takes a minute or two more. Afterwards both are stored in `cache/` and open quickly. OpenF1 closes its free access while an F1 session is running. Its data is for personal, non-commercial use, so check its terms before using this app for anything else.
+
+Set `FASTF1_CACHE` to keep downloads somewhere other than `cache/`.
+
+### Seasons before 2023
+
+Since October 2026, Formula 1 has only served its own archive to accounts with an F1 TV subscription (Access or higher). To use one, set the login before starting the app. The app then prefers the official feed for every season.
 
 ```bash
 read -r -p "F1 email: " F1_USERNAME
@@ -50,8 +60,6 @@ streamlit run app.py
 ```
 
 In a codespace, add `F1_USERNAME` and `F1_PASSWORD` as Codespaces secrets instead. On Streamlit Community Cloud, add them under the app's **Settings > Secrets**. Never commit them. On a public app, every visitor's download uses your account, so check that the F1 TV terms allow what you plan.
-
-Each download takes a few minutes the first time and is then kept in `cache/`. Set `FASTF1_CACHE` to keep it somewhere else.
 
 ## How the comparison works
 
@@ -65,7 +73,8 @@ Telemetry is sampled a few times a second, so treat gaps of a few hundredths wit
 
 ```
 app.py               Page layout and user input
-f1dash/data.py       FastF1 schedules, sessions and circuit details
+f1dash/data.py       Schedules, and which source to load a session from
+f1dash/openf1.py     Sessions from OpenF1
 f1dash/analysis.py   Calculations, with no drawing or network access
 f1dash/charts.py     Plotly figures
 f1dash/replay.py     Packs car positions for the track replay
@@ -82,6 +91,6 @@ pytest
 
 ## Credits
 
-Data comes from [FastF1](https://github.com/theOehrly/Fast-F1). The [Saira](https://github.com/Omnibus-Type/Saira) typeface is used under the SIL Open Font License (`static/OFL.txt`).
+Data comes from [OpenF1](https://openf1.org) and [FastF1](https://github.com/theOehrly/Fast-F1). The [Saira](https://github.com/Omnibus-Type/Saira) typeface is used under the SIL Open Font License (`static/OFL.txt`).
 
 This project is unofficial and is not associated with Formula 1.

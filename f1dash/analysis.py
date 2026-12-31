@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 from scipy.interpolate import CubicSpline
 
+from . import data
 from .data import optional
 
 GRID_POINTS = 1000
@@ -64,10 +65,13 @@ class LapComparison:
         return (self.lap_b["LapTime"] - self.lap_a["LapTime"]).total_seconds()
 
 
+def driver_laps(session, driver: str) -> pd.DataFrame:
+    return session.laps[session.laps["Driver"] == driver]
+
+
 def fastest_lap(session, driver: str) -> pd.Series:
-    laps = session.laps.pick_drivers(driver)
-    lap = laps.pick_fastest() if not laps.empty else None
-    if lap is None or pd.isna(lap["LapTime"]):
+    lap = data.fastest_lap(driver_laps(session, driver))
+    if lap is None:
         raise NoLapError(f"{driver} did not set a timed lap in this session.")
     return lap
 
@@ -115,7 +119,7 @@ def smooth_path(telemetry, fraction, grid, columns=("X", "Y")) -> tuple[np.ndarr
 
 def compare_fastest_laps(session, driver_a: str, driver_b: str) -> LapComparison:
     lap_a, lap_b = fastest_lap(session, driver_a), fastest_lap(session, driver_b)
-    tel_a, tel_b = lap_a.get_telemetry(), lap_b.get_telemetry()
+    tel_a, tel_b = data.lap_telemetry(session, lap_a), data.lap_telemetry(session, lap_b)
     a, b = resample(tel_a), resample(tel_b)
     length = (tel_a["Distance"].max() + tel_b["Distance"].max()) / 2
     return LapComparison(
@@ -179,7 +183,7 @@ def lap_times(session, driver: str, include_slow: bool = False) -> pd.DataFrame:
 
     The blanks make line charts break instead of drawing across missing laps.
     """
-    laps = session.laps.pick_drivers(driver)
+    laps = driver_laps(session, driver)
     if laps.empty:
         return pd.DataFrame(columns=["LapNumber", "Seconds", "Compound", "Stint", "TyreLife"])
     kept = laps if include_slow else quick_laps(session, laps)
@@ -191,7 +195,7 @@ def lap_times(session, driver: str, include_slow: bool = False) -> pd.DataFrame:
 
 def stints(session, driver: str | None = None) -> pd.DataFrame:
     """One row per stint: tyre, laps covered, median pace and pace trend."""
-    laps = session.laps if driver is None else session.laps.pick_drivers(driver)
+    laps = session.laps if driver is None else driver_laps(session, driver)
     quick = set(quick_laps(session, laps).index)
     rows = []
     for (code, stint), group in laps.groupby(["Driver", "Stint"], sort=False):

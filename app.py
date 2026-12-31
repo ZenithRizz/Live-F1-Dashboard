@@ -8,7 +8,7 @@ from html import escape
 import pandas as pd
 import streamlit as st
 
-from f1dash import analysis, charts, data, replay, theme
+from f1dash import analysis, charts, data, openf1, replay, theme
 
 log = logging.getLogger(__name__)
 
@@ -52,7 +52,7 @@ def get_comparison(key: tuple, _session, driver_a: str, driver_b: str):
     return analysis.compare_fastest_laps(_session, driver_a, driver_b)
 
 
-@st.cache_resource(max_entries=3, show_spinner="Preparing the replay.")
+@st.cache_resource(max_entries=3, show_spinner=False)
 def get_replay(key: tuple, _session, _circuit) -> dict:
     return replay.build(_session, _circuit)
 
@@ -183,10 +183,15 @@ def session_picker(current: tuple[int, int, str]) -> None:
                 "A session that isn't stored yet takes a few minutes to download. "
                 "After that it opens in seconds."
             )
+        elif data.is_free(year):
+            st.caption(
+                "Free data from OpenF1. A new session opens in under a minute, and its "
+                "replay takes a minute or two more."
+            )
         else:
             st.caption(
-                "The races below are stored here. Downloading any other session needs an "
-                "F1 TV login, which hasn't been set up."
+                f"Seasons before {openf1.FIRST_SEASON} need an F1 TV login, which hasn't been "
+                "set up. The races below work without one."
             )
 
 
@@ -211,6 +216,8 @@ def event_header(session) -> None:
     ]
     if weather := analysis.conditions(session):
         parts.append(f"{weather}.")
+    if data.is_from_openf1(session):
+        parts.append("Data from OpenF1.")
     st.html(
         f'<div class="event"><h1>{escape(str(event["EventName"]))}</h1>'
         f"<p>{escape(' '.join(parts))}</p></div>"
@@ -284,7 +291,14 @@ def head_to_head(pal: theme.Palette, session, comparison, circuit) -> None:
 
 def replay_view(pal: theme.Palette, session, key: tuple, circuit, a: str, b: str) -> None:
     try:
-        payload = get_replay(key, session, circuit)
+        text = "Preparing the replay."
+        if data.is_from_openf1(session):
+            text = "Fetching every car's position. A new session takes a minute or two."
+        with st.spinner(text, show_time=True):
+            payload = get_replay(key, session, circuit)
+    except openf1.OpenF1Error as error:
+        st.warning(f"The replay couldn't load. {error}")
+        return
     except Exception:
         log.exception("Replay failed for %s", key)
         st.warning("Car positions are missing for this session, so it can't be replayed.")
@@ -402,18 +416,23 @@ def results_view(pal: theme.Palette, session, a: str, b: str) -> None:
 
 def dashboard(pal: theme.Palette, selection: tuple[int, int, str]) -> None:
     try:
-        with st.spinner("Loading the session. A new one takes a few minutes.", show_time=True):
+        with st.spinner("Loading the session.", show_time=True):
             session = get_session(*selection)
     except data.SignInNeededError:
         st.error(
-            "This session isn't stored here, and downloading it needs an F1 TV login. "
-            "Formula 1 has required one since October 2026."
+            f"Sessions before {openf1.FIRST_SEASON} need an F1 TV login. Formula 1 has "
+            "required one since October 2026."
         )
         st.markdown(
-            "Open one of the stored races in the sidebar, or add a login: set `F1_USERNAME` and "
+            f"Pick a session from {openf1.FIRST_SEASON} or later, which is free. "
+            "Or add a login: set `F1_USERNAME` and "
             "`F1_PASSWORD` for an account with an F1 TV subscription, then restart the app. "
             "The README has the steps."
         )
+        return
+    except openf1.OpenF1Error as error:
+        st.error(str(error))
+        st.button("Try again")
         return
     except Exception as error:
         log.exception("Session %s failed to load", selection)
@@ -448,6 +467,8 @@ def dashboard(pal: theme.Palette, selection: tuple[int, int, str]) -> None:
         comparison = get_comparison(selection, session, a, b)
     except analysis.NoLapError as error:
         st.info(f"{error} Pick another driver to compare fastest laps.")
+    except openf1.OpenF1Error as error:
+        st.warning(f"The laps can't be compared. {error}")
     except Exception:
         log.exception("Telemetry comparison failed for %s and %s", a, b)
         st.warning("Telemetry for one of these laps is missing. Pick another driver to compare.")
