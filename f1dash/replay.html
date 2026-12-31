@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+@font-face { font-family: Saira; src: url("app/static/saira.woff2") format("woff2"); font-weight: 100 900; font-stretch: 50% 125%; }
+:root { --red: #e10600; --ink: #15151e; --ground: #ece8df; }
+:root.dark { --ink: #0c0c12; --ground: #1d1d27; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font: 500 13px/1.2 Saira, sans-serif; color: var(--ink); }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+#stage { position: relative; height: 700px; overflow: hidden; background: var(--ground); }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
+canvas.over { cursor: pointer; }
+#tower { position: absolute; left: 0; top: 0; width: 196px; background: var(--ink); color: #fff; font-variant-numeric: tabular-nums; }
+#lap { display: flex; justify-content: space-between; align-items: baseline; padding: 9px 12px 8px; background: var(--red); font-weight: 700; }
+#lap b { font-size: 19px; font-weight: 800; font-stretch: 125%; }
+#rows { position: relative; }
+.row { position: absolute; left: 0; right: 0; height: 26px; display: flex; align-items: center; gap: 7px; padding: 0 10px 0 0; text-align: left; transition: transform .45s cubic-bezier(.3,.8,.3,1); }
+.row:hover { background: #2b2b37; }
+.row:focus-visible { outline-offset: -2px; outline-color: #fff; }
+.row.on { background: #fff; color: var(--ink); }
+.row .p { width: 27px; text-align: right; font-weight: 800; }
+.row .c { width: 4px; height: 16px; }
+.row .n { font-weight: 700; }
+.row .t { width: 15px; height: 15px; border-radius: 50%; color: var(--ink); font-size: 10px; font-weight: 800; line-height: 15px; text-align: center; }
+.row .g { margin-left: auto; }
+.row.on .t { box-shadow: 0 0 0 1px var(--ink); }
+.row.off { opacity: .45; }
+#flag { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); padding: 7px 14px; font-weight: 800; font-stretch: 125%; background: #f0bd1f; }
+#flag.red { background: var(--red); color: #fff; }
+#follow { position: absolute; right: 12px; bottom: 70px; padding: 10px 14px; background: var(--ink); color: #fff; border-left: 6px solid; max-width: 260px; }
+#follow b { display: block; font-size: 17px; font-weight: 800; }
+#follow button { margin-top: 7px; text-decoration: underline; text-underline-offset: 3px; }
+#view { position: absolute; right: 12px; top: 12px; display: flex; flex-direction: column; gap: 4px; }
+#view button { width: 38px; height: 38px; background: var(--ink); color: #fff; font-weight: 700; font-size: 14px; }
+#view button:hover, #bar button:hover { background: var(--red); }
+#bar { position: absolute; inset: auto 0 0 0; height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 14px; background: var(--ink); color: #fff; font-variant-numeric: tabular-nums; }
+#play { width: 40px; height: 40px; background: var(--red); display: grid; place-items: center; flex: none; }
+#speeds { display: flex; flex: none; }
+#speeds button { min-width: 38px; height: 32px; }
+#speeds button[aria-pressed=true] { background: #fff; color: var(--ink); font-weight: 700; }
+#line { position: relative; flex: 1; min-width: 60px; height: 32px; }
+#marks { position: absolute; inset: 13px 0; background: #4a4a57; }
+#marks i { position: absolute; top: 0; bottom: 0; min-width: 2px; background: #f0bd1f; }
+#marks i.red { background: var(--red); }
+#seek { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; background: none; appearance: none; -webkit-appearance: none; cursor: pointer; }
+#seek::-webkit-slider-thumb { -webkit-appearance: none; width: 6px; height: 24px; background: #fff; }
+#seek::-moz-range-thumb { width: 6px; height: 24px; border: 0; border-radius: 0; background: #fff; }
+#clock { flex: none; min-width: 58px; text-align: right; }
+[hidden] { display: none !important; }
+@media (max-width: 620px) {
+  #tower { width: 112px; } .row .t, .row .g { display: none; } .row .out { display: block; }
+  #lap { padding: 7px 8px; } #lap b { font-size: 15px; font-stretch: 100%; }
+  #bar { gap: 8px; padding: 0 8px; } #speeds button { min-width: 30px; }
+  #flag { left: auto; right: 58px; transform: none; font-stretch: 100%; padding: 6px 9px; }
+}
+@media (prefers-reduced-motion: reduce) { .row { transition: none; } }
+</style>
+<div id="stage">
+  <canvas id="cv" role="img" aria-label="Map of the circuit with every car's position"></canvas>
+  <div id="tower"><div id="lap"><span></span><b></b></div><div id="rows"></div></div>
+  <div id="flag" role="status" hidden></div>
+  <div id="view">
+    <button id="in" aria-label="Zoom in">+</button>
+    <button id="outz" aria-label="Zoom out">−</button>
+    <button id="flat" aria-label="Switch between flat and angled view">2D</button>
+    <button id="reset" aria-label="Show the whole circuit">All</button>
+  </div>
+  <div id="follow" hidden><b></b><span></span><br><button>Stop following</button></div>
+  <div id="bar">
+    <button id="play" aria-label="Play"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><path/></svg></button>
+    <div id="speeds" role="group" aria-label="Playback speed"></div>
+    <div id="line"><div id="marks"></div><input id="seek" type="range" min="0" step="1" aria-label="Position in the session"></div>
+    <span id="clock"></span>
+  </div>
+</div>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+"use strict";
+const DATA = JSON.parse(document.getElementById("data").textContent);
+document.documentElement.classList.toggle("dark", DATA.dark);
+const SCENE = DATA.dark
+  ? { ground: "#1d1d27", grid: "#2b2b38", bank: "#101017", road: "#50505f", pit: "#383844", text: "#aeacb6", first: "#ff3b2e", second: "#f7f5f1", onSecond: "#15151e", tag: "#2f2f3c", onTag: "#f7f5f1" }
+  : { ground: "#ece8df", grid: "#d9d4c8", bank: "#c9c3b5", road: "#25252e", pit: "#8b8780", text: "#5e5d66", first: "#e10600", second: "#15151e", onSecond: "#fff", tag: "#fff", onTag: "#15151e" };
+const $ = id => document.getElementById(id);
+const HILLS = 3, HALF_WIDTH = 7, MISSING = -32768;
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const turn = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+/* ---- data ---- */
+const drivers = DATA.drivers.map((d, i) => {
+  const raw = atob(d.xy), bytes = new Uint8Array(raw.length);
+  for (let k = 0; k < raw.length; k++) bytes[k] = raw.charCodeAt(k);
+  return { ...d, i, xy: new Int16Array(bytes.buffer), x: 0, y: 0, z: 0, heading: 0, seen: false };
+});
+const track = DATA.track.map(p => [p[0], p[1], p[2] * HILLS + 2]);
+const N = track.length;
+const normal = track.map((_, i) => {
+  const a = track[(i + N - 1) % N], b = track[(i + 1) % N];
+  const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+  return [-dy / l, dx / l];
+});
+const cornering = track.map((_, i) => {
+  const a = normal[(i + N - 2) % N], b = normal[(i + 2) % N];
+  return Math.abs(a[0] * b[1] - a[1] * b[0]) > 0.16;
+});
+const edge = (i, off) => [track[i][0] + normal[i][0] * off, track[i][1] + normal[i][1] * off, track[i][2]];
+const xs = track.map(p => p[0]), ys = track.map(p => p[1]);
+const box = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+const centre = [(box[0] + box[1]) / 2, (box[2] + box[3]) / 2, 0];
+
+function nearest(x, y) {
+  let best = 0, d = Infinity;
+  for (let i = 0; i < N; i++) {
+    const q = (track[i][0] - x) ** 2 + (track[i][1] - y) ** 2;
+    if (q < d) { d = q; best = i; }
+  }
+  return best;
+}
+const pitLane = DATA.pitLane.map(p => [p[0], p[1], track[nearest(p[0], p[1])][2]]);
+
+/* Catmull-Rom between the half-second samples, so cars round corners properly. */
+function locate(d, t) {
+  const f = clamp(t * DATA.rate, 0, DATA.samples - 1), i = Math.min(Math.floor(f), DATA.samples - 2), u = f - i;
+  const at = k => {
+    k = clamp(k, 0, DATA.samples - 1);
+    return d.xy[k * 2] === MISSING ? null : [d.xy[k * 2] / 5, d.xy[k * 2 + 1] / 5];
+  };
+  const p1 = at(i), p2 = at(i + 1);
+  d.seen = !!p1 && !!p2 && !(d.out !== null && t > d.out + 5);
+  if (!d.seen) return;
+  const p0 = at(i - 1) || p1, p3 = at(i + 2) || p2, v = [0, 0], g = [0, 0];
+  for (let k = 0; k < 2; k++) {
+    const a = 2 * p1[k], b = p2[k] - p0[k], c = 2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k], e = -p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k];
+    v[k] = (a + b * u + c * u * u + e * u * u * u) / 2;
+    g[k] = (b + 2 * c * u + 3 * e * u * u) / 2;
+  }
+  d.x = v[0]; d.y = v[1];
+  const n = nearest(d.x, d.y);
+  d.z = track[n][2];
+  if (Math.hypot(g[0], g[1]) > 0.8) d.heading = Math.atan2(g[1], g[0]);
+  else if (!d.placed) d.heading = Math.atan2(-normal[n][0], normal[n][1]);
+  d.placed = true;
+}
+
+/* ---- order ---- */
+/* Laps completed plus the fraction of the current one, at every sample.
+   Whole laps come from official crossing times, so errors never build up. */
+if (DATA.race) for (const d of drivers) {
+  const p = d.progress = new Float32Array(DATA.samples);
+  let n = 0, i = -1, high = -1;
+  for (let k = 0; k < DATA.samples; k++) {
+    const t = k / DATA.rate;
+    while (n < d.laps.length && d.laps[n][1] <= t) n++;
+    if (n === d.laps.length) { p[k] = high = Math.max(high, n ? d.laps[n - 1][0] : -1); continue; }
+    if (d.xy[k * 2] !== MISSING) {
+      const x = d.xy[k * 2] / 5, y = d.xy[k * 2 + 1] / 5;
+      // Search near the last position first, and everywhere if that fails.
+      let best = -1, far = 60 * 60;
+      if (i >= 0) for (let s = -10; s < 40; s++) {
+        const j = (i + s + N) % N, q = (track[j][0] - x) ** 2 + (track[j][1] - y) ** 2;
+        if (q < far) { far = q; best = j; }
+      }
+      i = best < 0 ? nearest(x, y) : best;
+    }
+    const from = n ? d.laps[n - 1][1] : 0, share = (t - from) / (d.laps[n][1] - from);
+    let part = i < 0 ? 0 : i / N;
+    // Near the line the map and the clock can disagree about which lap it is.
+    if (part - share > .6) part -= 1; else if (part - share < -.6) part += 1;
+    const done = d.laps[n][0] - 1;
+    p[k] = high = Math.max(high, done ? done + clamp(part, 0, 1) : Math.min(part, 1));
+  }
+}
+function progressAt(d, t) {
+  const f = clamp(t * DATA.rate, 0, DATA.samples - 1), k = Math.min(Math.floor(f), DATA.samples - 2);
+  return d.progress[k] + (d.progress[k + 1] - d.progress[k]) * (f - k);
+}
+function timeAt(d, value) {
+  let lo = 0, hi = DATA.samples - 1;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (d.progress[m] >= value) hi = m; else lo = m + 1; }
+  if (!lo) return 0;
+  const a = d.progress[lo - 1], b = d.progress[lo];
+  return (lo - 1 + (b > a ? (value - a) / (b - a) : 0)) / DATA.rate;
+}
+const fmt = s => { const m = Math.floor(s / 60); return m ? m + ":" + (s - m * 60).toFixed(3).padStart(6, "0") : s.toFixed(3); };
+function standings(t) {
+  const rows = drivers.map(d => {
+    let n = 0, best = Infinity;
+    while (n < d.laps.length && d.laps[n][1] <= t) { if (d.laps[n][2]) best = Math.min(best, d.laps[n][2]); n++; }
+    const last = n ? d.laps[n - 1] : null, now = d.laps[Math.min(n, d.laps.length - 1)];
+    let lastIn = -1, lastOut = -1;
+    for (const p of d.pitIn) if (p <= t) lastIn = p;
+    for (const p of d.pitOut) if (p <= t) lastOut = p;
+    return { d, last, best, tyre: now ? now[3] : "?", pit: lastIn > lastOut, out: d.out !== null && t > d.out };
+  });
+  if (!DATA.race) {
+    rows.sort((a, b) => a.best - b.best || a.d.i - b.d.i);
+    const top = rows[0].best;
+    rows.forEach((r, i) => r.gap = r.best === Infinity ? "No time" : i ? "+" + (r.best - top).toFixed(3) : fmt(top));
+    return rows;
+  }
+  for (const r of rows) r.at = progressAt(r.d, t);
+  const finish = r => r.last && r.last[0] === DATA.totalLaps ? r.last[1] : Infinity;
+  rows.sort((a, b) => a.out - b.out || (finish(a) < Infinity || finish(b) < Infinity ? finish(a) - finish(b) || b.at - a.at : b.at - a.at));
+  const lead = rows[0];
+  rows.forEach((r, i) => {
+    const down = Math.floor(lead.at - r.at + 1e-4);
+    if (r.out) r.gap = "Out";
+    else if (r.pit) r.gap = "Pit";
+    else if (!i) r.gap = "Leader";
+    else if (finish(r) < Infinity) r.gap = "+" + (finish(r) - finish(lead)).toFixed(3);
+    else if (down >= 1) r.gap = "+" + down + (down > 1 ? " laps" : " lap");
+    else r.gap = r.at > 0 ? "+" + Math.max(0, t - timeAt(lead.d, r.at)).toFixed(1) : "";
+  });
+  return rows;
+}
+
+/* ---- camera ---- */
+const cv = $("cv"), ctx = cv.getContext("2d");
+let W = 800, H = 700, focal = 900;
+const cam = { t: centre.slice(), yaw: DATA.angle, pitch: 0.85, d: 3000 };
+let goal = null, following = -1, touched = false, C, F, R, U;
+function aim() {
+  const c = Math.cos(cam.pitch), s = Math.sin(cam.pitch), a = Math.cos(cam.yaw), b = Math.sin(cam.yaw);
+  F = [a * c, b * c, -s]; R = [b, -a, 0]; U = [a * s, b * s, c];
+  C = [cam.t[0] - F[0] * cam.d, cam.t[1] - F[1] * cam.d, cam.t[2] - F[2] * cam.d];
+}
+const left = () => W > 620 ? 196 : 112;
+function view(p) {
+  const x = p[0] - C[0], y = p[1] - C[1], z = p[2] - C[2];
+  return [x * R[0] + y * R[1], x * U[0] + y * U[1] + z * U[2], x * F[0] + y * F[1] + z * F[2]];
+}
+const flatten = v => [(W + left()) / 2 + v[0] * focal / v[2], (H - 56) / 2 - v[1] * focal / v[2], v[2]];
+const project = p => { const v = view(p); return v[2] < 2 ? null : flatten(v); };
+
+// On a tall, narrow screen the circuit stands on end to use the height.
+const facing = () => DATA.angle + ((W - left()) < H * .6 ? Math.PI / 2 : 0);
+function wholeTrack(pitch) {
+  if (W <= 620) pitch = Math.max(pitch, 1.15);
+  const keep = { ...cam, t: cam.t.slice() };
+  Object.assign(cam, { t: centre.slice(), yaw: facing(), pitch });
+  let lo = 100, hi = 40000;
+  const pad = W > 620 ? 46 : 14;
+  for (let k = 0; k < 30; k++) {
+    cam.d = (lo + hi) / 2; aim();
+    const fits = track.every(p => { const s = project(p); return s && s[0] > left() + pad && s[0] < W - pad && s[1] > 50 && s[1] < H - 56 - 34; });
+    if (fits) hi = cam.d; else lo = cam.d;
+  }
+  const out = { t: centre.slice(), yaw: facing(), pitch, d: hi };
+  Object.assign(cam, keep);
+  return out;
+}
+function resize() {
+  const r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+  W = r.width; H = r.height; focal = Math.min(W, 1100) * 1.1;
+  cv.width = W * dpr; cv.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (!touched && W > 0) Object.assign(cam, wholeTrack(cam.pitch));
+}
+
+/* ---- drawing ---- */
+function shape(points, fill, stroke) {
+  ctx.beginPath();
+  for (let i = 0; i < points.length; i++) i ? ctx.lineTo(points[i][0], points[i][1]) : ctx.moveTo(points[i][0], points[i][1]);
+  ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 0.8; ctx.stroke(); }
+}
+function segment(a, b) {
+  let p = view(a), q = view(b);
+  if (p[2] < 2 && q[2] < 2) return;
+  if (p[2] < 2 || q[2] < 2) {
+    const k = (2 - p[2]) / (q[2] - p[2]), m = [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, 2];
+    if (p[2] < 2) p = m; else q = m;
+  }
+  p = flatten(p); q = flatten(q);
+  ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]);
+}
+function ground() {
+  ctx.fillStyle = SCENE.ground; ctx.fillRect(0, 0, W, H);
+  ctx.beginPath();
+  const m = 800, x0 = Math.floor((box[0] - m) / 200) * 200, x1 = box[1] + m, y0 = Math.floor((box[2] - m) / 200) * 200, y1 = box[3] + m;
+  for (let x = x0; x <= x1; x += 200) segment([x, y0, 0], [x, y1, 0]);
+  for (let y = y0; y <= y1; y += 200) segment([x0, y, 0], [x1, y, 0]);
+  ctx.strokeStyle = SCENE.grid; ctx.lineWidth = 1; ctx.stroke();
+}
+function circuit() {
+  const detail = cam.d < 1500, order = [];
+  const L = [], Q = [], LG = [], QG = [];
+  for (let i = 0; i < N; i++) {
+    const l = edge(i, HALF_WIDTH), r = edge(i, -HALF_WIDTH);
+    L.push(project(l)); Q.push(project(r));
+    LG.push(project([l[0], l[1], 0])); QG.push(project([r[0], r[1], 0]));
+    order.push(i);
+  }
+  order.sort((a, b) => (L[b] ? L[b][2] : 0) - (L[a] ? L[a][2] : 0));
+  // Far away, a true-width track would be a hairline, so thicken it.
+  const px = 14 * focal / cam.d, extra = Math.max(0, 7 - px);
+  ctx.lineJoin = ctx.lineCap = "round";
+  for (const i of order) {
+    const j = (i + 1) % N;
+    if (!L[i] || !L[j] || !Q[i] || !Q[j] || !LG[i] || !LG[j] || !QG[i] || !QG[j]) continue;
+    shape([L[i], L[j], LG[j], LG[i]], SCENE.bank, SCENE.bank);
+    shape([Q[i], Q[j], QG[j], QG[i]], SCENE.bank, SCENE.bank);
+  }
+  if (pitLane.length) {
+    ctx.beginPath();
+    for (let i = 1; i < pitLane.length; i++) segment(pitLane[i - 1], pitLane[i]);
+    ctx.strokeStyle = SCENE.pit; ctx.lineWidth = clamp(5 * focal / cam.d, 1.5, 40); ctx.stroke();
+  }
+  for (const i of order) {
+    const j = (i + 1) % N;
+    if (!L[i] || !L[j] || !Q[i] || !Q[j]) continue;
+    shape([L[i], L[j], Q[j], Q[i]], SCENE.road);
+    ctx.strokeStyle = SCENE.road; ctx.lineWidth = 0.8 + extra; ctx.stroke();
+  }
+  if (detail) for (const i of order) {
+    const j = (i + 1) % N;
+    for (const side of [1, -1]) {
+      const inner = cornering[i] ? HALF_WIDTH : HALF_WIDTH - 0.5, outer = cornering[i] ? HALF_WIDTH + 1.6 : HALF_WIDTH;
+      const pts = [edge(i, side * inner), edge(j, side * inner), edge(j, side * outer), edge(i, side * outer)].map(project);
+      if (pts.every(Boolean)) shape(pts, cornering[i] && i % 2 ? "#e10600" : "#fff");
+    }
+  }
+  // Start and finish: two rows of chequers, enlarged when far away.
+  const grow = Math.max(1, 14 / px), dir = [normal[0][1], -normal[0][0]];
+  const cell = (u, v) => project([track[0][0] + dir[0] * u + normal[0][0] * v, track[0][1] + dir[1] * u + normal[0][1] * v, track[0][2]]);
+  const size = 14 * grow / 6;
+  for (let r = 0; r < 2; r++) for (let c = 0; c < 6; c++) {
+    const u = (r - 1) * size, v = (c - 3) * size, pts = [cell(u, v), cell(u + size, v), cell(u + size, v + size), cell(u, v + size)];
+    if (pts.every(Boolean)) shape(pts, (r + c) % 2 ? "#15151e" : "#fff");
+  }
+  ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = "700 12px Saira, sans-serif"; ctx.fillStyle = SCENE.text;
+  for (const [name, x, y] of DATA.corners) {
+    const n = nearest(x, y), side = Math.sign((x - track[n][0]) * normal[n][0] + (y - track[n][1]) * normal[n][1]) || 1;
+    const p = project(edge(n, side * (HALF_WIDTH + 20 * cam.d / focal))); if (p) ctx.fillText(name, p[0], p[1]);
+  }
+}
+/* A plain open-wheel car seen from above. Metres, nose along +x. */
+const BODY = [[-2.4, -.45], [-1.2, -.8], [.3, -.75], [.9, -.35], [2.5, -.2], [2.5, .2], [.9, .35], [.3, .75], [-1.2, .8], [-2.4, .45]];
+const DARK = [[[-2.2, -1], [-1.4, -1], [-1.4, -.6], [-2.2, -.6]], [[-2.2, .6], [-1.4, .6], [-1.4, 1], [-2.2, 1]], [[1.2, -1], [1.9, -1], [1.9, -.62], [1.2, -.62]], [[1.2, .62], [1.9, .62], [1.9, 1], [1.2, 1]], [[-2.8, -.9], [-2.4, -.9], [-2.4, .9], [-2.8, .9]], [[2.4, -1], [2.8, -1], [2.8, 1], [2.4, 1]], [[-.5, -.25], [.3, -.25], [.3, .25], [-.5, .25]]];
+let hovered = -1;
+function cars() {
+  const shown = drivers.filter(d => d.seen).map(d => ({ d, s: project([d.x, d.y, d.z + .3]) })).filter(o => o.s);
+  shown.sort((a, b) => b.s[2] - a.s[2]);
+  for (const o of shown) {
+    const { d, s } = o, k = Math.max(1, 17 / (5.6 * focal / s[2])), c = Math.cos(d.heading), n = Math.sin(d.heading);
+    const place = pts => pts.map(p => project([d.x + (p[0] * c - p[1] * n) * k, d.y + (p[0] * n + p[1] * c) * k, d.z + .3]));
+    const body = place(BODY); if (!body.every(Boolean)) continue;
+    d.sx = s[0]; d.sy = s[1];
+    // Too small to read as a car: draw a dot instead.
+    if (k > 1.5) { ctx.beginPath(); ctx.arc(s[0], s[1], DATA.chosen.includes(d.code) ? 8 : 6.5, 0, 7); ctx.fillStyle = d.colour; ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5; ctx.stroke(); continue; }
+    for (const part of DARK) { const q = place(part); if (q.every(Boolean)) shape(q, "#0c0c11"); }
+    shape(body, d.colour, "#0c0c11");
+    const seat = place(DARK[6]); if (seat.every(Boolean)) shape(seat, "#0c0c11");
+  }
+  for (const d of drivers) if (!d.seen) d.sx = NaN;
+  // Name tags last, so no car covers them.
+  const near = cam.d < 700, tags = [];
+  for (const { d, s } of shown) {
+    const pick = DATA.chosen.indexOf(d.code), strong = pick >= 0 || d.i === following || d.i === hovered;
+    if (!strong && !near) continue;
+    ctx.font = "800 12px Saira, sans-serif";
+    const w = ctx.measureText(d.code).width + 12;
+    let y = s[1] - 25;
+    // Stack tags that would overlap.
+    for (let hit = true; hit;) { hit = tags.some(t => Math.abs(t[0] - s[0]) < (t[2] + w) / 2 && Math.abs(t[1] - y) < 19); if (hit) y -= 20; }
+    tags.push([s[0], y, w]);
+    ctx.fillStyle = pick === 0 ? SCENE.first : strong ? SCENE.second : SCENE.tag;
+    ctx.fillRect(s[0] - w / 2, y - 9, w, 18);
+    ctx.fillRect(s[0] - 1, y + 8, 2, s[1] - y - 15);
+    ctx.fillStyle = pick === 0 ? "#fff" : strong ? SCENE.onSecond : SCENE.onTag; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(d.code, s[0], y + 1);
+  }
+}
+
+/* ---- panel ---- */
+const rowEls = drivers.map(d => {
+  const b = document.createElement("button"); b.className = "row"; b.title = "Follow " + d.name;
+  for (const k of ["p", "c", "n", "t", "g"]) { const s = document.createElement("span"); s.className = k; b[k] = s; b.append(s); }
+  b.c.style.background = d.colour; b.n.textContent = d.code;
+  b.onclick = () => follow(following === d.i ? -1 : d.i);
+  $("rows").append(b); return b;
+});
+$("rows").style.height = drivers.length * 26 + "px";
+function panel() {
+  const rows = standings(time);
+  rows.forEach((r, i) => {
+    const b = rowEls[r.d.i];
+    b.style.transform = `translateY(${i * 26}px)`;
+    b.p.textContent = r.out ? "–" : i + 1; b.g.textContent = r.gap; b.t.textContent = r.tyre;
+    b.t.style.background = DATA.tyres[r.tyre] || "#b5b2ab";
+    b.classList.toggle("off", r.out); b.classList.toggle("on", r.d.i === following);
+    b.setAttribute("aria-label", `Follow ${r.d.name}, ${r.out ? "out" : "position " + (i + 1)}`);
+  });
+  if (DATA.race) {
+    const done = rows[0].last ? rows[0].last[0] : 0;
+    $("lap").children[0].textContent = done >= DATA.totalLaps ? "Finished" : "Lap";
+    $("lap").children[1].textContent = Math.min(done + 1, DATA.totalLaps) + "/" + DATA.totalLaps;
+  } else { $("lap").children[0].textContent = "Best laps"; $("lap").children[1].textContent = ""; }
+  const flag = DATA.flags.find(f => time >= f[0] && time < f[1]);
+  $("flag").hidden = !flag;
+  if (flag && $("flag").textContent !== flag[2]) { $("flag").textContent = flag[2]; $("flag").className = flag[2] === "Red flag" ? "red" : ""; }
+  const clock = s => `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${String(Math.floor(s) % 60).padStart(2, "0")}`;
+  $("clock").textContent = clock(time); $("seek").value = time; $("seek").setAttribute("aria-valuetext", clock(time));
+  if (following >= 0) {
+    const place = rows.findIndex(r => r.d.i === following), r = rows[place];
+    $("follow").children[0].textContent = r.d.name;
+    $("follow").children[1].textContent = r.d.team + (r.out ? ", out of the race" : r.pit ? ", in the pits" : ", P" + (place + 1));
+  }
+}
+function follow(i) {
+  following = i; touched = true; $("follow").hidden = i < 0;
+  if (i >= 0) { $("follow").style.borderColor = drivers[i].colour; goal = null; cam.d = Math.min(cam.d, 65); cam.pitch = Math.min(cam.pitch, .42); $("flat").textContent = "2D"; }
+  else goal = wholeTrack(.85);
+  panel();
+}
+
+/* ---- controls ---- */
+let time = 0, playing = !matchMedia("(prefers-reduced-motion: reduce)").matches, speed = 4;
+const store = "replay-" + DATA.key;
+try { const s = JSON.parse(sessionStorage.getItem(store)); if (s) { time = clamp(s.time, 0, DATA.duration); speed = s.speed; playing = s.playing; } } catch {}
+const save = () => { try { sessionStorage.setItem(store, JSON.stringify({ time, speed, playing })); } catch {} };
+function playState() {
+  $("play").querySelector("path").setAttribute("d", playing ? "M3 2h4v14H3zM11 2h4v14h-4z" : "M4 1l12 8-12 8z");
+  $("play").setAttribute("aria-label", playing ? "Pause" : "Play");
+}
+$("play").onclick = () => { if (!playing && time >= DATA.duration) time = 0; playing = !playing; playState(); save(); };
+for (const s of [1, 4, 10, 30]) {
+  const b = document.createElement("button"); b.textContent = s + "×"; b.setAttribute("aria-label", s + " times speed"); b.setAttribute("aria-pressed", s === speed);
+  b.onclick = () => { speed = s; for (const o of $("speeds").children) o.setAttribute("aria-pressed", o === b); save(); };
+  $("speeds").append(b);
+}
+$("seek").max = Math.floor(DATA.duration);
+$("seek").oninput = e => { time = +e.target.value; for (const d of drivers) d.placed = false; panel(); save(); };
+for (const [a, b, label] of DATA.flags) {
+  const m = document.createElement("i"); m.style.left = a / DATA.duration * 100 + "%"; m.style.width = (b - a) / DATA.duration * 100 + "%";
+  if (label === "Red flag") m.className = "red"; $("marks").append(m);
+}
+const zoom = k => { goal = null; touched = true; cam.d = clamp(cam.d * k, 40, 12000); };
+$("in").onclick = () => zoom(.7); $("outz").onclick = () => zoom(1.4);
+$("flat").onclick = () => {
+  const flat = cam.pitch < 1.4; $("flat").textContent = flat ? "3D" : "2D";
+  if (following >= 0) follow(-1);
+  goal = wholeTrack(flat ? 1.56 : .85);
+};
+$("reset").onclick = () => { $("flat").textContent = "2D"; if (following >= 0) follow(-1); goal = wholeTrack(.85); };
+$("follow").querySelector("button").onclick = () => follow(-1);
+addEventListener("keydown", e => { if (e.key === "Escape" && following >= 0) follow(-1); });
+
+const pointers = new Map(); let moved = 0, pinch = 0;
+const spot = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+const carAt = ([x, y]) => { let best = -1, d = 18 * 18; for (const c of drivers) { const q = (c.sx - x) ** 2 + (c.sy - y) ** 2; if (q < d) { d = q; best = c.i; } } return best; };
+cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); pointers.set(e.pointerId, spot(e)); if (pointers.size === 1) moved = 0; pinch = 0; };
+cv.onpointermove = e => {
+  const p = spot(e), was = pointers.get(e.pointerId);
+  if (!was) { hovered = carAt(p); cv.classList.toggle("over", hovered >= 0); return; }
+  const dx = p[0] - was[0], dy = p[1] - was[1];
+  pointers.set(e.pointerId, p); moved += Math.abs(dx) + Math.abs(dy);
+  if (moved < 5) return;
+  touched = true; goal = null;
+  if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    if (pinch) zoom(pinch / d); pinch = d; return;
+  }
+  if (e.shiftKey && following < 0) {
+    const k = cam.d / focal, s = Math.max(.3, Math.sin(cam.pitch));
+    for (let i = 0; i < 2; i++) cam.t[i] += (-dx * R[i] + dy / s * [Math.cos(cam.yaw), Math.sin(cam.yaw)][i]) * k;
+  } else { cam.yaw += dx * .006; cam.pitch = clamp(cam.pitch + dy * .005, .15, 1.56); }
+};
+cv.onpointerup = e => { const p = spot(e); pointers.delete(e.pointerId); if (moved < 5) { const c = carAt(p); if (c >= 0) follow(c); } };
+cv.onpointercancel = e => pointers.delete(e.pointerId);
+cv.onpointerleave = () => { hovered = -1; };
+// Plain scrolling still moves the page. Hold Ctrl or Cmd to zoom.
+cv.addEventListener("wheel", e => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoom(Math.exp(e.deltaY * .002)); } }, { passive: false });
+
+/* ---- loop ---- */
+let visible = true, last = performance.now(), sincePanel = 1, sinceSave = 0;
+new IntersectionObserver(e => { visible = e[0].isIntersecting; }).observe(cv);
+new ResizeObserver(resize).observe(cv);
+resize(); playState(); panel();
+requestAnimationFrame(function tick(now) {
+  requestAnimationFrame(tick);
+  const dt = Math.min(.1, (now - last) / 1000); last = now;
+  if (!visible || !W) return;
+  if (playing) { time = Math.min(DATA.duration, time + dt * speed); if (time >= DATA.duration) { playing = false; playState(); } }
+  for (const d of drivers) locate(d, time);
+  const ease = 1 - Math.exp(-dt * 6);
+  if (following >= 0 && drivers[following].seen) {
+    const d = drivers[following];
+    // Catch up quickly from a distance, then stay locked to the car.
+    const far = Math.hypot(d.x - cam.t[0], d.y - cam.t[1]), k = far > 150 * Math.max(1, speed / 4) ? ease : 1 - Math.exp(-dt * 18);
+    cam.t[0] += (d.x - cam.t[0]) * k; cam.t[1] += (d.y - cam.t[1]) * k; cam.t[2] += (d.z - cam.t[2]) * k;
+    if (!pointers.size) cam.yaw += turn(d.heading - cam.yaw) * (1 - Math.exp(-dt * 2.5));
+  } else if (goal) {
+    for (let i = 0; i < 3; i++) cam.t[i] += (goal.t[i] - cam.t[i]) * ease;
+    cam.yaw += turn(goal.yaw - cam.yaw) * ease; cam.pitch += (goal.pitch - cam.pitch) * ease; cam.d += (goal.d - cam.d) * ease;
+  }
+  aim(); ground(); circuit(); cars();
+  if ((sincePanel += dt) > .2) { sincePanel = 0; panel(); }
+  if ((sinceSave += dt) > 1) { sinceSave = 0; save(); }
+});
+</script>
+</html>

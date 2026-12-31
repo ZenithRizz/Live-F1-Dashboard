@@ -1,0 +1,44 @@
+[server]
+enableStaticServing = true
+
+[theme]
+baseRadius = "2px"
+font = "Saira"
+
+[[theme.fontFaces]]
+family = "Saira"
+url = "app/static/saira.woff2"
+weight = "100 900"
+
+# Keep these in step with LIGHT and DARK in f1dash/theme.py.
+[theme.light]
+primaryColor = "#e10600"
+backgroundColor = "#f7f5f1"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#15151e"
+linkColor = "#b80500"
+borderColor = "#d3cfc6"
+redColor = "#e10600"
+redTextColor = "#e10600"
+
+[theme.light.sidebar]
+backgroundColor = "#15151e"
+secondaryBackgroundColor = "#262631"
+textColor = "#f7f5f1"
+borderColor = "#3d3d4a"
+
+[theme.dark]
+primaryColor = "#e10600"
+backgroundColor = "#15151e"
+secondaryBackgroundColor = "#262631"
+textColor = "#f7f5f1"
+linkColor = "#ff8a7d"
+borderColor = "#3d3d4a"
+redColor = "#ff3b2e"
+redTextColor = "#ff3b2e"
+
+[theme.dark.sidebar]
+backgroundColor = "#0c0c12"
+secondaryBackgroundColor = "#20202a"
+textColor = "#f7f5f1"
+borderColor = "#3d3d4a"
