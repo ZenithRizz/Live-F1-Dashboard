@@ -1,5 +1,5 @@
 # F1 telemetry dashboard
-Designed with FastF1API data, compare the racing and quali data of any 2 selected drivers and also analyse the entire racing data
+Designed with OpenF1 data(earlier ver with FastF1API, but it's no longer open source), compare the racing and quali data of any 2 selected drivers and also analyse the entire racing data
 
 Live Data Dashboard: https://live-f1-dashboard.streamlit.app/ 
 
