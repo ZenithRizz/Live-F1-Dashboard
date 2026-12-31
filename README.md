@@ -1,7 +1,5 @@
 # F1 telemetry dashboard
-
-Pick two drivers from any Formula 1 session since 2018 and see where one of them was quicker, down to 25 stretches of the circuit.
-
+Designed with FastF1API data, compare the racing and quali data of any 2 selected drivers and also analyse the entire racing data
 [Open the dashboard](https://live-f1-dashboard.streamlit.app/)
 
 ![The 2023 British Grand Prix: a map of where Verstappen and Norris were each quicker, above a replay of every car on track](docs/dashboard.png)
