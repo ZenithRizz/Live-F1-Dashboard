@@ -91,6 +91,7 @@ pytest
 
 ## Credits
 
-Data comes from [OpenF1](https://openf1.org) and [FastF1](https://github.com/theOehrly/Fast-F1). The [Saira](https://github.com/Omnibus-Type/Saira) typeface is used under the SIL Open Font License (`static/OFL.txt`).
+Data comes from [OpenF1](https://openf1.org) and [FastF1](https://github.com/theOehrly/Fast-F1). 
+The [Saira](https://github.com/Omnibus-Type/Saira) typeface is used under the SIL Open Font License (`static/OFL.txt`).
 
-This project is unofficial and is not associated with Formula 1.
+This project is unofficial(independent) and is not associated with Formula 1.
